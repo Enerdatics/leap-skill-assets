@@ -191,6 +191,40 @@ t('keyboard: arrow + Enter picks in the combobox; Backspace removes', () => {
   assert.doesNotMatch($('lm-stages').textContent, /Construction complete ×/);
 });
 
+t('picking an option clears the typed text, refreshes the list and keeps focus', () => {
+  const { w, $, key } = boot();
+  for (const [id, text, v, total] of [['lm-states', 'Arizona', 'Arizona', 51], ['lm-stages', 'Operational', 'Operational', 9]]) {
+    const i = $(id + '-in');
+    const pop = $(id + '-pop');
+    i.focus();
+    i.value = text;
+    i.dispatchEvent(new w.Event('input'));
+    assert.equal(pop.children.length, 1, id + ' filtered to one option');
+    const opt = pop.querySelector('[data-v="' + v + '"]');
+    const md = new w.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    opt.dispatchEvent(md);
+    assert.equal(md.defaultPrevented, true, id + ' mousedown keeps focus');
+    assert.match($(id).textContent, new RegExp(v + ' ×'));
+    assert.equal(i.value, '', id + ' input cleared after pick');
+    assert.equal(w.document.activeElement, i, id + ' focus stays in the input');
+    assert.equal(pop.children.length, total, id + ' list refreshed to all options');
+    assert.equal(pop.querySelector('[data-v="' + v + '"]').getAttribute('aria-selected'), 'true');
+    assert.equal(i.getAttribute('aria-expanded'), 'true');
+    // Enter on typed text also clears it
+    i.value = id === 'lm-states' ? 'ohio' : 'early';
+    i.dispatchEvent(new w.Event('input'));
+    key(i, 'Enter');
+    assert.equal(i.value, '', id + ' input cleared after Enter');
+    assert.equal(pop.children.length, total);
+    // Backspace on the empty input removes the last chip only
+    key(i, 'Backspace');
+    assert.equal($(id).querySelectorAll('.lm-tag').length, 1);
+    assert.match($(id).textContent, new RegExp(v + ' ×'));
+    i.blur();
+    assert.equal(i.getAttribute('aria-expanded'), 'false');
+  }
+});
+
 t('no sendPrompt: shows the message to copy', () => {
   const { $, chip, typePick } = boot({ noSend: true });
   chip('lm-sectors', 'Solar').click();
